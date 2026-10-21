@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Cırtlar Vadisi 36 · 3D Parça</title>
+<style>
+:root{--bg:#0f1318;--pn:#171c23;--ln:#2a323d;--tx:#e7ebf0;--mut:#8f9aa8;--org:#ff8a1f;--tea:#22c3c9}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:14px/1.35 "Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%}
+header{display:flex;align-items:center;gap:10px;padding:8px 12px;background:linear-gradient(100deg,#1b2a41,#24406a 70%,#8a4a17);flex:none}
+header .b{font-weight:800;font-size:15px;white-space:nowrap}header .b i{color:#ffb054;font-style:normal}
+header .pr{font-size:12px;color:#c9d4e6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sr{position:relative;flex:none;padding:8px 12px;background:var(--pn);border-bottom:1px solid var(--ln)}
+.sr input{width:100%;font-size:17px;padding:10px 12px;border-radius:10px;border:1px solid #3a4553;background:#0b0f13;color:var(--tx);outline:none}
+.sr input:focus{border-color:var(--org)}
+#sug{position:absolute;left:12px;right:12px;top:54px;z-index:20;background:#1b2128;border:1px solid #3a4450;border-radius:10px;max-height:52vh;overflow:auto;display:none;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#sug.on{display:block}#sug div{padding:11px 12px;border-bottom:1px solid #262e38;display:flex;justify-content:space-between;gap:8px}#sug div:active,#sug div.k{background:#2a3644}
+#sug b{color:#fff}#sug span{color:var(--mut);font-size:12px;white-space:nowrap}
+main{position:relative;flex:1;min-height:0}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#ov{pointer-events:none}
+#u2{position:absolute;inset:0;width:100%;height:100%;display:none;background:#f3f5f8;touch-action:none}
+.tb{position:absolute;left:8px;top:8px;display:flex;gap:6px;flex-wrap:wrap;z-index:5}
+.tb button{background:rgba(23,28,35,.92);color:var(--tx);border:1px solid #3a4450;border-radius:8px;padding:7px 10px;font-size:13px}
+.tb button.on{border-color:var(--org);color:#ffb36b}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mut);padding:30px}
+#info{flex:none;max-height:38vh;overflow:auto;background:var(--pn);border-top:1px solid var(--ln);padding:8px 12px 12px}
+.ttl{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.ttl h2{margin:0;font-size:20px;color:#fff}.ttl .q{background:var(--org);color:#111;font-weight:800;border-radius:6px;padding:1px 8px}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.kv div{background:#0f1318;border:1px solid var(--ln);border-radius:8px;padding:6px 8px}.kv small{display:block;color:var(--mut);font-size:11px}.kv b{font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}th,td{border-bottom:1px solid #262e38;padding:5px 4px;text-align:right}th{color:var(--mut);font-weight:600;font-size:11px}td:first-child,th:first-child{text-align:left}
+.mut{color:var(--mut);font-size:12px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><div class="b">Cırtlar Vadisi <i>36</i></div><div class="pr" id="hdr">3D Parça Görüntüleyici</div></header>
+  <div class="sr"><input id="q" type="search" placeholder="Poz ara (ör. 2P-1094)" autocomplete="off" autocapitalize="characters" spellcheck="false"><div id="sug"></div></div>
+  <main>
+    <canvas id="gl"></canvas><canvas id="ov"></canvas><canvas id="u2"></canvas>
+    <div class="tb"><button id="v3" class="on">3D</button><button id="v2">Açınım</button><button id="fA">Tümü</button><button id="fL">Sol uç</button><button id="fR">Sağ uç</button><button id="dm" class="on">Ölçüler</button></div>
+    <div id="empty">Yükleniyor…</div>
+  </main>
+  <div id="info"></div>
+</div>
+<script>
+"use strict";
+/* ---------- inflate (raw deflate) ---------- */
+function inflateRaw(src){
+  var out = [], pos = 0, bb = 0, bc = 0;
+  function bit(){ if (!bc){ if (pos >= src.length) throw new Error('veri bitti'); bb = src[pos++]; bc = 8; } var b = bb & 1; bb >>= 1; bc--; return b; }
+  function bits(n){ var v = 0; for (var i = 0; i < n; i++) v |= bit() << i; return v; }
+  function build(lens){ var cnt = new Array(16).fill(0), offs = new Array(16).fill(0), sym = []; lens.forEach(function(l){ cnt[l]++; }); cnt[0] = 0; for (var i = 1; i < 16; i++) offs[i] = offs[i - 1] + cnt[i - 1]; lens.forEach(function(l, s){ if (l) sym[offs[l]++] = s; }); return { cnt: cnt, sym: sym }; }
+  function dec(t){ var code = 0, first = 0, idx = 0; for (var l = 1; l < 16; l++){ code |= bit(); var c = t.cnt[l]; if (code - c < first) return t.sym[idx + code - first]; idx += c; first += c; first <<= 1; code <<= 1; } throw new Error('kod'); }
+  var LB = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258], LE = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+  var DB = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577], DE = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  var fl = [], fd = []; for (var i = 0; i < 288; i++) fl.push(i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8); for (i = 0; i < 30; i++) fd.push(5);
+  var FL = build(fl), FD = build(fd), last = 0;
+  while (!last){
+    last = bit(); var type = bits(2);
+    if (type === 0){ bb = 0; bc = 0; var len = src[pos] | (src[pos + 1] << 8); pos += 4; for (i = 0; i < len; i++) out.push(src[pos++]); continue; }
+    var lt = FL, dt = FD;
+    if (type === 2){
+      var hl = bits(5) + 257, hd = bits(5) + 1, hc = bits(4) + 4, ord = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15], cl = new Array(19).fill(0);
+      for (i = 0; i < hc; i++) cl[ord[i]] = bits(3);
+      var ct = build(cl), ls = [];
+      while (ls.length < hl + hd){ var s = dec(ct); if (s < 16) ls.push(s); else if (s === 16){ var p = ls[ls.length - 1], r = bits(2) + 3; while (r--) ls.push(p); } else if (s === 17){ r = bits(3) + 3; while (r--) ls.push(0); } else { r = bits(7) + 11; while (r--) ls.push(0); } }
+      lt = build(ls.slice(0, hl)); dt = build(ls.slice(hl));
+    } else if (type !== 1) throw new Error('blok');
+    for (;;){ var sy = dec(lt); if (sy < 256) out.push(sy); else if (sy === 256) break; else { sy -= 257; var L = LB[sy] + bits(LE[sy]), ds = dec(dt), D = DB[ds] + bits(DE[ds]); for (i = 0; i < L; i++) out.push(out[out.length - D]); } }
+  }
+  return new Uint8Array(out);
+}
+function b64u(s){ s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+function utf8(u){ try { return new TextDecoder().decode(u); } catch (e){ var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return decodeURIComponent(escape(s)); } }
+function $(id){ return document.getElementById(id); }
+function fmt(v, d){ return (+v).toLocaleString('tr-TR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+/* ---------- veri ---------- */
+var DATA = null, CUR = null;
+function parse(txt){
+  var L = txt.split('\n'); if (!/^CV3D\|2/.test(L[0])) throw new Error('Bu QR Cırtlar Vadisi 36 verisi değil (ya da eski sürüm)');
+  var h = L[1].split('|'), d = { prof: h[1], D: +h[2], t: +h[3], C: +h[4], N: +h[5], proj: h[6] || '', date: h[7] || '', part: h[8] || '', parts: [] };
+  for (var i = 2; i < L.length; i++){ if (!L[i]) continue; var f = L[i].split('|');
+    var Lp = +f[2] / 10, Cy = f[4] ? +f[4] / 10 : d.C, poly;
+    if (f[3]){ var v = f[3].split(',').map(Number), cx = 0, cy = 0; poly = []; for (var k = 0; k + 1 < v.length; k += 2){ cx += v[k]; cy += v[k + 1]; poly.push([cx / 10, cy / 10]); } }
+    else poly = [[0, 0], [Lp, 0], [Lp, Cy], [0, Cy]];
+    var holes = f[5] ? f[5].split(';').map(function(q){ var v = q.split(','); return { x: +v[0] / 10, y: +v[1] / 10, w: +v[2] / 10, h: +v[3] / 10, s: v[4] || 'e' }; }) : [];
+    var P = { name: f[0], qty: +f[1], L: Lp, Cy: Cy, poly: poly, holes: holes }; ends(P); d.parts.push(P);
+  }
+  return d;
+}
+function load(){
+  var h = location.hash.replace(/^#/, ''), m = h.match(/(?:^|&)d=([^&]+)/);
+  if (!m){ $('empty').innerHTML = 'Rapordaki QR kodu telefon kamerasıyla okutun.<br><br><span class="mut">Bu sayfa QR içindeki parça verisini gösterir.</span>'; return; }
+  try {
+    var raw = b64u(m[1]), txt;
+    if (raw[0] === 0x7A) txt = utf8(inflateRaw(raw.subarray(1))); else txt = utf8(raw.subarray(1));
+    DATA = parse(txt);
+  } catch (e){ $('empty').textContent = 'QR verisi okunamadı: ' + e.message; return; }
+  $('hdr').textContent = 'Boru ' + DATA.prof + ' · ' + DATA.parts.length + ' poz' + (DATA.part ? ' · ' + DATA.part : '') + (DATA.proj ? ' · ' + DATA.proj : '');
+  var pq = h.match(/(?:^|&)p=([^&]+)/);
+  var first = pq ? DATA.parts.find(function(p){ return p.name === decodeURIComponent(pq[1]); }) : null;
+  show(first || DATA.parts[0]);
+}
+
+/* ---------- geometri ---------- */
+function scan(P, y){ // y'de dış konturun kesişimleri → [x, kenar no]
+  var q = P.poly, n = q.length, xs = [];
+  for (var i = 0; i < n; i++){ var a = q[i], b = q[(i + 1) % n]; if ((a[1] <= y) !== (b[1] <= y)) xs.push([a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]), i]); }
+  xs.sort(function(u, v){ return u[0] - v[0]; }); return xs;
+}
+function edgeX(P, e, y){ var q = P.poly, a = q[e], b = q[(e + 1) % q.length]; if (Math.abs(b[1] - a[1]) < 1e-9) return (a[0] + b[0]) / 2; var x = a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]); return Math.max(Math.min(a[0], b[0]), Math.min(Math.max(a[0], b[0]), x)); }
+function yOf(P, th){ return th / (2 * Math.PI) * P.Cy; }
+function ends(P){ // kafa derinlikleri ve uç örnekleri
+  var N = 180, A = [], B = []; for (var k = 0; k < N; k++){ var xs = scan(P, (k + 0.5) / N * P.Cy + 1e-7); if (xs.length >= 2){ A.push(xs[0][0]); B.push(P.L - xs[xs.length - 1][0]); } }
+  P.amin = A.length ? Math.min.apply(null, A) : 0; P.amax = A.length ? Math.max.apply(null, A) : 0; P.bmin = B.length ? Math.min.apply(null, B) : 0; P.bmax = B.length ? Math.max.apply(null, B) : 0;
+}
+function holeHalf(hl, y, C){ var dy = y - hl.y; dy -= Math.round(dy / C) * C; var hh = hl.h / 2; if (Math.abs(dy) >= hh) return -1; return hl.s === 'r' ? hl.w / 2 : hl.w / 2 * Math.sqrt(1 - (dy / hh) * (dy / hh)); }
+function intervalsAt(P, th){
+  var y = yOf(P, th) + 1e-7, xs = scan(P, y), iv = [];
+  for (var i = 0; i + 1 < xs.length; i += 2) iv.push({ a: xs[i][0], b: xs[i + 1][0], ta: ['p', xs[i][1]], tb: ['p', xs[i + 1][1]] });
+  P.holes.forEach(function(hl, hi){ var hw = holeHalf(hl, y, P.Cy); if (hw < 0) return; var hx0 = hl.x - hw, hx1 = hl.x + hw, nv = [];
+    iv.forEach(function(I){ if (hx1 <= I.a || hx0 >= I.b){ nv.push(I); return; } if (hx0 > I.a) nv.push({ a: I.a, b: hx0, ta: I.ta, tb: ['h', hi, 0] }); if (hx1 < I.b) nv.push({ a: hx1, b: I.b, ta: ['h', hi, 1], tb: I.tb }); }); iv = nv; });
+  return iv.filter(function(I){ return I.b - I.a > 1e-3; });
+}
+function endAt(P, tag, th){ var y = yOf(P, th); if (tag[0] === 'p') return edgeX(P, tag[1], y);
+  var hl = P.holes[tag[1]], hw = holeHalf(hl, y, P.Cy); if (hw < 0) hw = 0; return tag[2] ? hl.x + hw : hl.x - hw; }
+function buildMesh(P){
+  var R = DATA.D / 2, r = Math.max(1, R - DATA.t), NS = 288, pos = [], nor = [], col = [], cx = P.L / 2;
+  var V = function(x, th, rad){ return [x - cx, rad * Math.cos(th), rad * Math.sin(th)]; };
+  var push = function(p, n, c){ pos.push(p[0], p[1], p[2]); nor.push(n[0], n[1], n[2]); col.push(c[0], c[1], c[2]); };
+  var quad = function(a, b, c, d, n0, n1, n2, n3, cl){ push(a, n0, cl); push(b, n1, cl); push(c, n2, cl); push(a, n0, cl); push(c, n2, cl); push(d, n3, cl); };
+  var CO = [0.72, 0.76, 0.82], CI = [0.42, 0.45, 0.50], CW = [0.95, 0.55, 0.20];
+  var face = function(p0, p1, p2){ var u = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], v = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(n[0], n[1], n[2]) || 1; return [n[0] / l, n[1] / l, n[2] / l]; };
+  var wall = function(xa, tha, xb, thb){ var a = V(xa, tha, R), b = V(xb, thb, R), c = V(xb, thb, r), d = V(xa, tha, r), n = face(a, b, c); quad(a, b, c, d, n, n, n, n, CW); };
+  var prevIv = null, firstIv = null;
+  for (var k = 0; k < NS; k++){
+    var t0 = k / NS * 2 * Math.PI, t1 = (k + 1) / NS * 2 * Math.PI, tc = (t0 + t1) / 2, iv = intervalsAt(P, tc);
+    var n0o = [0, Math.cos(t0), Math.sin(t0)], n1o = [0, Math.cos(t1), Math.sin(t1)], n0i = [0, -n0o[1], -n0o[2]], n1i = [0, -n1o[1], -n1o[2]];
+    iv.forEach(function(I){
+      var a0 = endAt(P, I.ta, t0), b0 = endAt(P, I.tb, t0), a1 = endAt(P, I.ta, t1), b1 = endAt(P, I.tb, t1);
+      if (b0 < a0) b0 = a0; if (b1 < a1) b1 = a1;
+      quad(V(a0, t0, R), V(b0, t0, R), V(b1, t1, R), V(a1, t1, R), n0o, n0o, n1o, n1o, CO);
+      quad(V(a1, t1, r), V(b1, t1, r), V(b0, t0, r), V(a0, t0, r), n1i, n1i, n0i, n0i, CI);
+      wall(a0, t0, a1, t1); wall(b1, t1, b0, t0);
+      I.e0 = [a0, b0]; I.e1 = [a1, b1];
+    });
+    if (prevIv) seam(prevIv, iv, t0, true);
+    if (!firstIv) firstIv = iv; prevIv = iv;
+  }
+  seam(prevIv, firstIv, 0, false);
+  function seam(A, B, th, mid){ // θ kenarında bir şeritte olup diğerinde olmayan x aralıklarına radyal duvar
+    var ea = A.map(function(I){ return I.e1; }), eb = B.map(function(I){ return mid ? I.e0 : I.e0; });
+    var diff = function(P1, P2){ var res = []; P1.forEach(function(s){ var seg = [[s[0], s[1]]]; P2.forEach(function(q){ var nv = []; seg.forEach(function(g){ if (q[1] <= g[0] || q[0] >= g[1]){ nv.push(g); return; } if (q[0] > g[0]) nv.push([g[0], q[0]]); if (q[1] < g[1]) nv.push([q[1], g[1]]); }); seg = nv; }); res = res.concat(seg); }); return res.filter(function(g){ return g[1] - g[0] > 0.05; }); };
+    diff(ea, eb).concat(diff(eb, ea)).forEach(function(g){ wall(g[0], th, g[1], th); });
+  }
+  return { pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), n: pos.length / 3 };
+}
+
+/* ---------- WebGL ---------- */
+var cv = $('gl'), gl = cv.getContext('webgl', { antialias: true }) || cv.getContext('experimental-webgl'), ov = $('ov'), oc = ov.getContext('2d'), DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+var prog, buf = {}, MESH = null, CAM = { yaw: -0.65, pitch: 0.42, dist: 1000, tx: 0, ty: 0, tz: 0, fov: 0.75 }, SHOWDIM = true, MODE = '3d';
+function sh(type, src){ var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+if (gl){
+  prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat4 M;uniform vec3 E;varying vec3 vn;varying vec3 vc;varying vec3 vp;void main(){vn=n;vc=c;vp=p;gl_Position=M*vec4(p,1.0);}'));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform vec3 E;varying vec3 vn;varying vec3 vc;varying vec3 vp;void main(){vec3 n=normalize(vn);vec3 v=normalize(E-vp);if(dot(n,v)<0.0)n=-n;vec3 l1=normalize(v+vec3(0.3,0.6,0.2));float d=max(dot(n,l1),0.0);float d2=max(dot(n,normalize(vec3(-0.4,0.8,-0.3))),0.0);vec3 h=normalize(l1+v);float s=pow(max(dot(n,h),0.0),40.0);gl_FragColor=vec4(vc*(0.28+0.62*d+0.18*d2)+vec3(0.35)*s,1.0);}'));
+  gl.linkProgram(prog);
+}
+function upload(m){ ['pos', 'nor', 'col'].forEach(function(k){ if (!buf[k]) buf[k] = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf[k]); gl.bufferData(gl.ARRAY_BUFFER, m[k], gl.STATIC_DRAW); }); }
+function mul(a, b){ var o = new Array(16); for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++){ var s = 0; for (var k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
+function eye(){ var c = CAM, cp = Math.cos(c.pitch); return [c.tx + c.dist * cp * Math.sin(c.yaw), c.ty + c.dist * Math.sin(c.pitch), c.tz + c.dist * cp * Math.cos(c.yaw)]; }
+function matrices(){
+  var E = eye(), T = [CAM.tx, CAM.ty, CAM.tz], f = norm(sub(T, E)), s = norm(cross(f, [0, 1, 0])), u = cross(s, f);
+  var V = [s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot(s, E), -dot(u, E), dot(f, E), 1];
+  var w = cv.width, h = cv.height, asp = w / h, fy = 1 / Math.tan(CAM.fov / 2), n = Math.max(1, CAM.dist / 200), fa = CAM.dist * 4 + 20000;
+  var Pm = [fy / asp, 0, 0, 0, 0, fy, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0];
+  return { M: mul(Pm, V), E: E, s: s, u: u, f: f };
+}
+function sub(a, b){ return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; } function dot(a, b){ return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function cross(a, b){ return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; } function norm(a){ var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+function proj(M, p){ var x = M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], y = M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], w = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15]; if (w <= 0) return null; return [(x / w * 0.5 + 0.5) * ov.width / DPR, (1 - (y / w * 0.5 + 0.5)) * ov.height / DPR]; }
+function resize(){ var r = cv.getBoundingClientRect(); [cv, ov, $('u2')].forEach(function(c){ c.width = Math.max(1, Math.round(r.width * DPR)); c.height = Math.max(1, Math.round(r.height * DPR)); }); draw(); }
+var raf = 0; function draw(){ if (!raf) raf = requestAnimationFrame(function(){ raf = 0; render(); }); }
+function render(){
+  if (MODE === '2d'){ draw2D(); return; }
+  if (!gl || !MESH) return;
+  var m = matrices();
+  gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0.06, 0.075, 0.095, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+  gl.useProgram(prog); gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'M'), false, new Float32Array(m.M)); gl.uniform3fv(gl.getUniformLocation(prog, 'E'), new Float32Array(m.E));
+  [['pos', 'p'], ['nor', 'n'], ['col', 'c']].forEach(function(q){ var l = gl.getAttribLocation(prog, q[1]); gl.bindBuffer(gl.ARRAY_BUFFER, buf[q[0]]); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0); });
+  gl.drawArrays(gl.TRIANGLES, 0, MESH.n);
+  overlay(m);
+}
+function label(x, y, t, c, bg){ oc.font = '700 13px Segoe UI, Roboto, Arial'; var w = oc.measureText(t).width; oc.fillStyle = bg || 'rgba(10,14,20,.86)'; oc.beginPath(); if (oc.roundRect) oc.roundRect(x - w / 2 - 6, y - 11, w + 12, 22, 6); else oc.rect(x - w / 2 - 6, y - 11, w + 12, 22); oc.fill(); oc.fillStyle = c || '#fff'; oc.textAlign = 'center'; oc.textBaseline = 'middle'; oc.fillText(t, x, y); }
+function arrow(a, b, c){ var ang = Math.atan2(b[1] - a[1], b[0] - a[0]), L = 9; oc.fillStyle = c; [[a, ang], [b, ang + Math.PI]].forEach(function(q){ var p = q[0], g = q[1]; oc.beginPath(); oc.moveTo(p[0], p[1]); oc.lineTo(p[0] + L * Math.cos(g + 0.35), p[1] + L * Math.sin(g + 0.35)); oc.lineTo(p[0] + L * Math.cos(g - 0.35), p[1] + L * Math.sin(g - 0.35)); oc.fill(); }); }
+function overlay(m){
+  oc.setTransform(DPR, 0, 0, DPR, 0, 0); oc.clearRect(0, 0, ov.width, ov.height); if (!SHOWDIM || !CUR) return;
+  var P = CUR, R = DATA.D / 2, cx = P.L / 2;
+  var dn = [-m.u[0], -m.u[1], -m.u[2]]; dn[0] = 0; dn = norm(dn); if (!isFinite(dn[1])) dn = [0, -1, 0];
+  var off = R * 1.9, A = [-cx, dn[1] * off, dn[2] * off], B = [cx, dn[1] * off, dn[2] * off], a = proj(m.M, A), b = proj(m.M, B);
+  var amin = P.amin, bmin = P.bmin;
+  if (a && b){ var ea = proj(m.M, [-cx + amin, dn[1] * R, dn[2] * R]), eb = proj(m.M, [cx - bmin, dn[1] * R, dn[2] * R]);
+    oc.strokeStyle = '#ffb054'; oc.lineWidth = 1.4; oc.beginPath(); if (ea){ oc.moveTo(ea[0], ea[1]); oc.lineTo(a[0], a[1]); } if (eb){ oc.moveTo(eb[0], eb[1]); oc.lineTo(b[0], b[1]); } oc.moveTo(a[0], a[1]); oc.lineTo(b[0], b[1]); oc.stroke(); arrow(a, b, '#ffb054');
+    label((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 'L = ' + fmt(P.L, 1) + ' mm', '#ffb054'); }
+  // kafa derinlikleri (şekilli uçlar)
+  [['a', P.amin, P.amax, -1], ['b', P.bmin, P.bmax, 1]].forEach(function(q){ if (q[2] - q[1] < 0.5) return;
+    var x0 = q[3] < 0 ? -cx + q[1] : cx - q[1], x1 = q[3] < 0 ? -cx + q[2] : cx - q[2], o2 = R * 1.35, p0 = proj(m.M, [x0, dn[1] * o2, dn[2] * o2]), p1 = proj(m.M, [x1, dn[1] * o2, dn[2] * o2]);
+    if (!p0 || !p1 || Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < 40) return;
+    oc.strokeStyle = '#7CFC9A'; oc.lineWidth = 1.4; oc.beginPath(); oc.moveTo(p0[0], p0[1]); oc.lineTo(p1[0], p1[1]); oc.stroke(); arrow(p0, p1, '#7CFC9A');
+    label((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (q[3] < 0 ? 'Sol' : 'Sağ') + ' kafa ' + fmt(q[2] - q[1], 1) + ' mm', '#7CFC9A'); });
+  // çap
+  var c0 = proj(m.M, [cx + 0.02 * P.L + R * 0.3, R * 1.25, 0]); if (c0) label(c0[0], c0[1], 'Ø' + fmt(DATA.D, 1) + ' × ' + fmt(DATA.t, 1), '#7fe3ff');
+  // delikler
+  var E = m.E;
+  var grp = {}, gk = [];
+  P.holes.forEach(function(hl, i){ var th = hl.y / P.Cy * 2 * Math.PI, p = [hl.x - cx, R * Math.cos(th), R * Math.sin(th)], n = [0, Math.cos(th), Math.sin(th)], f = dot(n, norm(sub(E, p)));
+    var q = proj(m.M, p), q2 = proj(m.M, [p[0], p[1] + n[1] * R * 0.9, p[2] + n[2] * R * 0.9]); if (!q || !q2) return;
+    oc.globalAlpha = f > 0.05 ? 1 : 0.3; oc.strokeStyle = '#ff5d8f'; oc.lineWidth = 1.3; oc.beginPath(); oc.moveTo(q[0], q[1]); oc.lineTo(q2[0], q2[1]); oc.stroke(); oc.fillStyle = '#ff5d8f'; oc.beginPath(); oc.arc(q[0], q[1], 2.5, 0, 7); oc.fill(); oc.globalAlpha = 1;
+    var k = Math.round(hl.x) + '|' + holeTxt(hl); if (!grp[k]){ grp[k] = { n: 0, best: null, bf: -2, hl: hl, idx: [] }; gk.push(k); } var G = grp[k]; G.n++; G.idx.push(i + 1); if (f > G.bf){ G.bf = f; G.best = q2; } });
+  var used = [];
+  gk.forEach(function(k){ var G = grp[k], q = G.best; if (!q) return; var y = q[1] - 4; used.forEach(function(u){ if (Math.abs(u[0] - q[0]) < 150 && Math.abs(u[1] - y) < 22) y = u[1] - 24; }); used.push([q[0], y]);
+    oc.globalAlpha = G.bf > 0.05 ? 1 : 0.55; label(q[0], y, (G.n > 1 ? G.n + '× ' : '') + holeTxt(G.hl) + ' · X ' + fmt(G.hl.x, 1), '#ffd0de'); oc.globalAlpha = 1; });
+}
+function holeTxt(hl){ return hl.s === 'e' && Math.abs(hl.w - hl.h) < 0.6 ? 'Ø' + fmt(hl.w, 1) : (hl.s === 'e' ? 'Oval ' : 'Dikdörtgen ') + fmt(hl.w, 1) + '×' + fmt(hl.h, 1); }
+
+/* ---------- kamera / dokunma ---------- */
+function fit(which){
+  if (!CUR) return; var R = DATA.D / 2, L = CUR.L;
+  if (which === 'L'){ CAM.tx = -L / 2 + R * 1.5; CAM.ty = 0; CAM.tz = 0; CAM.dist = R * 6; CAM.yaw = -0.9; CAM.pitch = 0.35; }
+  else if (which === 'R'){ CAM.tx = L / 2 - R * 1.5; CAM.ty = 0; CAM.tz = 0; CAM.dist = R * 6; CAM.yaw = 0.9; CAM.pitch = 0.35; }
+  else { CAM.tx = 0; CAM.ty = 0; CAM.tz = 0; var asp = cv.width / cv.height; CAM.yaw = -0.35; CAM.pitch = 0.32; CAM.dist = Math.max(R * 5, (L * 0.62) / Math.tan(CAM.fov / 2) / Math.max(0.6, Math.min(asp, 1.6))); }
+  draw();
+}
+var ptr = {}, gest = null;
+cv.addEventListener('pointerdown', function(e){ cv.setPointerCapture(e.pointerId); ptr[e.pointerId] = [e.clientX, e.clientY]; gest = null; });
+cv.addEventListener('pointermove', function(e){
+  if (!ptr[e.pointerId]) return; var ids = Object.keys(ptr), prev = ptr[e.pointerId];
+  if (ids.length === 1){
+    var dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+    if (e.buttons === 2 || e.shiftKey) pan(dx, dy); else { CAM.yaw -= dx * 0.008; CAM.pitch = Math.max(-1.5, Math.min(1.5, CAM.pitch + dy * 0.008)); }
+    ptr[e.pointerId] = [e.clientX, e.clientY]; draw();
+  } else if (ids.length === 2){
+    var o = ptr[ids[0] == e.pointerId ? ids[1] : ids[0]], d0 = Math.hypot(prev[0] - o[0], prev[1] - o[1]), d1 = Math.hypot(e.clientX - o[0], e.clientY - o[1]);
+    if (d1 > 0 && d0 > 0) CAM.dist = Math.max(DATA.D, Math.min(CAM.dist * d0 / d1, 60000));
+    pan((e.clientX - prev[0]) / 2, (e.clientY - prev[1]) / 2);
+    ptr[e.pointerId] = [e.clientX, e.clientY]; draw();
+  }
+});
+['pointerup', 'pointercancel'].forEach(function(t){ cv.addEventListener(t, function(e){ delete ptr[e.pointerId]; }); });
+cv.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+cv.addEventListener('wheel', function(e){ e.preventDefault(); CAM.dist = Math.max(DATA ? DATA.D : 10, Math.min(CAM.dist * Math.exp(e.deltaY * 0.0012), 60000)); draw(); }, { passive: false });
+function pan(dx, dy){ var m = matrices(), k = CAM.dist * Math.tan(CAM.fov / 2) * 2 / (cv.height / DPR); CAM.tx += (-m.s[0] * dx + m.u[0] * dy) * k; CAM.ty += (-m.s[1] * dx + m.u[1] * dy) * k; CAM.tz += (-m.s[2] * dx + m.u[2] * dy) * k; }
+
+/* ---------- açınım (2D) ---------- */
+var V2 = null;
+function draw2D(){
+  var c = $('u2'), x = c.getContext('2d'), W = c.width / DPR, H = c.height / DPR; x.setTransform(DPR, 0, 0, DPR, 0, 0); x.fillStyle = '#f3f5f8'; x.fillRect(0, 0, W, H); if (!CUR) return;
+  var P = CUR, C = P.Cy, pad = 46;
+  if (!V2) V2 = { z: Math.min((W - 2 * pad - 50) / P.L, (H - 2 * pad - 30) / C), px: 0, py: 0 };
+  var z = V2.z, ox = (W - P.L * z) / 2 - 22 + V2.px, oy = (H + C * z) / 2 + V2.py, X = function(v){ return ox + v * z; }, Y = function(v){ return oy - v * z; };
+  var pts = P.poly; C = P.Cy;
+  x.beginPath(); pts.forEach(function(p, k){ if (k) x.lineTo(X(p[0]), Y(p[1])); else x.moveTo(X(p[0]), Y(p[1])); }); x.closePath();
+  P.holes.forEach(function(hl){ if (hl.s === 'e'){ x.moveTo(X(hl.x + hl.w / 2), Y(hl.y)); x.ellipse(X(hl.x), Y(hl.y), hl.w / 2 * z, hl.h / 2 * z, 0, 0, 2 * Math.PI, true); } else { x.rect(X(hl.x - hl.w / 2), Y(hl.y + hl.h / 2), hl.w * z, hl.h * z); } });
+  x.fillStyle = '#c9d6e6'; x.fill('evenodd'); x.strokeStyle = '#1b2a41'; x.lineWidth = 1.4; x.stroke();
+  x.font = '700 12px Segoe UI, Roboto, Arial'; x.fillStyle = '#1b2a41'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  var dim = function(x0, x1, yy, t, col){ x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 1; x.beginPath(); x.moveTo(X(x0), yy); x.lineTo(X(x1), yy); x.stroke(); [[X(x0), 1], [X(x1), -1]].forEach(function(q){ x.beginPath(); x.moveTo(q[0], yy); x.lineTo(q[0] + 7 * q[1], yy - 3); x.lineTo(q[0] + 7 * q[1], yy + 3); x.fill(); });
+    var tw = x.measureText(t).width; x.fillStyle = '#f3f5f8'; x.fillRect((X(x0) + X(x1)) / 2 - tw / 2 - 3, yy - 8, tw + 6, 16); x.fillStyle = col; x.fillText(t, (X(x0) + X(x1)) / 2, yy); };
+  dim(0, P.L, Y(0) + 26, 'L = ' + fmt(P.L, 1), '#c2410c');
+  var hs = P.holes.slice().sort(function(a, b){ return a.x - b.x; }), ux = [];
+  hs.forEach(function(hl){ var r = Math.round(hl.x * 10) / 10; if (ux.indexOf(r) < 0) ux.push(r); });
+  ux.forEach(function(hx, k){ var yy = Y(C) - 16 - (k % 4) * 17; x.strokeStyle = 'rgba(190,24,93,.35)'; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(X(hx), Y(0)); x.lineTo(X(hx), yy); x.stroke(); x.setLineDash([]); dim(0, hx, yy, fmt(hx, 1), '#be185d'); });
+  // çevre konumları (sağ tarafta)
+  var uy = []; hs.forEach(function(hl){ var r = Math.round(hl.y * 10) / 10; if (uy.indexOf(r) < 0) uy.push(r); });
+  uy.forEach(function(hy){ var xx = X(P.L) + 14; x.strokeStyle = 'rgba(15,118,110,.35)'; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(X(P.L), Y(hy)); x.lineTo(xx, Y(hy)); x.stroke(); x.setLineDash([]); x.fillStyle = '#0f766e'; x.textAlign = 'left'; x.fillText(fmt(hy, 1), xx + 2, Y(hy)); x.textAlign = 'center'; });
+  x.save(); x.translate(X(0) - 18, (Y(0) + Y(C)) / 2); x.rotate(-Math.PI / 2); x.fillStyle = '#0f766e'; x.fillText('Çevre ' + fmt(C, 1) + ' mm', 0, 0); x.restore();
+  P.holes.forEach(function(hl, i){ x.fillStyle = '#be185d'; x.fillText((i + 1) + ') ' + holeTxt(hl), X(hl.x), Y(hl.y) - hl.h / 2 * z - 9); });
+}
+(function(){ var c = $('u2'), pp = {}, last = null;
+  c.addEventListener('pointerdown', function(e){ c.setPointerCapture(e.pointerId); pp[e.pointerId] = [e.clientX, e.clientY]; });
+  c.addEventListener('pointermove', function(e){ if (!pp[e.pointerId] || !V2) return; var ids = Object.keys(pp), pr = pp[e.pointerId];
+    if (ids.length === 1){ V2.px += e.clientX - pr[0]; V2.py += e.clientY - pr[1]; }
+    else { var o = pp[ids[0] == e.pointerId ? ids[1] : ids[0]], d0 = Math.hypot(pr[0] - o[0], pr[1] - o[1]), d1 = Math.hypot(e.clientX - o[0], e.clientY - o[1]); if (d0 > 0) { V2.z *= d1 / d0; V2.px *= d1 / d0; V2.py *= d1 / d0; } }
+    pp[e.pointerId] = [e.clientX, e.clientY]; draw(); });
+  ['pointerup', 'pointercancel'].forEach(function(t){ c.addEventListener(t, function(e){ delete pp[e.pointerId]; }); });
+  c.addEventListener('wheel', function(e){ e.preventDefault(); if (!V2) return; var f = Math.exp(-e.deltaY * 0.0015); V2.z *= f; V2.px *= f; V2.py *= f; draw(); }, { passive: false });
+})();
+
+/* ---------- arayüz ---------- */
+function show(P){
+  CUR = P; V2 = null; $('empty').style.display = 'none';
+  if (gl){ MESH = buildMesh(P); upload(MESH); } else { $('empty').style.display = 'flex'; $('empty').textContent = 'Bu cihazda 3D (WebGL) yok — Açınım görünümünü kullanın.'; }
+  var amax = P.amax - P.amin, bmax = P.bmax - P.bmin, R = DATA.D / 2;
+  var kg = Math.PI * (DATA.D - DATA.t) * DATA.t * P.L * 7.85e-6;
+  var h = '<div class="ttl"><h2>' + esc(P.name) + '</h2><span class="q">' + P.qty + ' adet</span><span class="mut">Boru ' + esc(DATA.prof) + '</span></div>' +
+    '<div class="kv"><div><small>Boy (L)</small><b>' + fmt(P.L, 1) + ' mm</b></div><div><small>Çap × et</small><b>Ø' + fmt(DATA.D, 1) + '×' + fmt(DATA.t, 1) + '</b></div><div><small>Ağırlık ≈</small><b>' + fmt(kg, 2) + ' kg</b></div>' +
+    '<div><small>Sol kafa</small><b>' + (amax > 0.5 ? 'Şekilli · ' + fmt(amax, 0) + ' mm' : 'Düz') + '</b></div><div><small>Sağ kafa</small><b>' + (bmax > 0.5 ? 'Şekilli · ' + fmt(bmax, 0) + ' mm' : 'Düz') + '</b></div><div><small>Delik</small><b>' + P.holes.length + '</b></div></div>';
+  if (P.holes.length){ h += '<table><thead><tr><th>#</th><th>Delik</th><th>X soldan (mm)</th><th>Çevrede (mm)</th><th>Açı °</th></tr></thead><tbody>';
+    P.holes.forEach(function(hl, i){ h += '<tr><td>' + (i + 1) + '</td><td>' + holeTxt(hl) + '</td><td><b>' + fmt(hl.x, 1) + '</b></td><td>' + fmt(hl.y, 1) + '</td><td>' + fmt(hl.y / P.Cy * 360, 1) + '</td></tr>'; });
+    h += '</tbody></table>'; }
+  h += '<div class="mut" style="margin-top:6px">Ölçüler DXF açınımından alınmıştır. Çevre konumu açınımın alt kenarından (0°) ölçülür. Kafa derinliği şekilli kesimin en derin noktasıdır.</div>';
+  $('info').innerHTML = h; $('q').value = ''; $('sug').classList.remove('on');
+  try { history.replaceState(null, '', location.pathname + location.search + '#' + location.hash.replace(/^#/, '').replace(/&p=[^&]*/, '') + '&p=' + encodeURIComponent(P.name)); } catch (e){}
+  resize(); fit('A');
+}
+function norm2(s){ return String(s).toUpperCase().replace(/[\s_/\\.-]+/g, ''); }
+function suggest(){
+  var q = norm2($('q').value), box = $('sug'); if (!DATA){ box.classList.remove('on'); return; }
+  var L = DATA.parts.filter(function(p){ return !q || norm2(p.name).indexOf(q) >= 0; }).slice(0, 60);
+  box.innerHTML = L.map(function(p, i){ return '<div data-i="' + DATA.parts.indexOf(p) + '"' + (i === 0 && q ? ' class="k"' : '') + '><b>' + esc(p.name) + '</b><span>' + fmt(p.L, 0) + ' mm · ' + p.qty + ' ad · ' + p.holes.length + ' delik</span></div>'; }).join('') || '<div><span>Bulunamadı</span></div>';
+  box.classList.add('on');
+}
+$('q').addEventListener('input', suggest); $('q').addEventListener('focus', suggest);
+$('q').addEventListener('keydown', function(e){ if (e.key === 'Enter'){ var f = $('sug').querySelector('div[data-i]'); if (f) show(DATA.parts[+f.dataset.i]); $('q').blur(); } });
+$('sug').addEventListener('click', function(e){ var d = e.target.closest('div[data-i]'); if (d){ show(DATA.parts[+d.dataset.i]); $('q').blur(); } });
+document.addEventListener('pointerdown', function(e){ if (!e.target.closest('.sr')) $('sug').classList.remove('on'); });
+$('v3').onclick = function(){ MODE = '3d'; $('u2').style.display = 'none'; this.classList.add('on'); $('v2').classList.remove('on'); draw(); };
+$('v2').onclick = function(){ MODE = '2d'; $('u2').style.display = 'block'; this.classList.add('on'); $('v3').classList.remove('on'); V2 = null; draw(); };
+$('fA').onclick = function(){ if (MODE === '2d'){ V2 = null; draw(); } else fit('A'); };
+function end2D(side){ var c = $('u2'), W = c.width / DPR, H = c.height / DPR, C = CUR.Cy, z = Math.min((H - 120) / C, W / 500); V2 = { z: z, px: 0, py: 0 }; var halfL = CUR.L * z / 2; V2.px = side === 'L' ? halfL - 60 : -halfL + 60; draw(); }
+$('fL').onclick = function(){ if (MODE === '2d') end2D('L'); else fit('L'); }; $('fR').onclick = function(){ if (MODE === '2d') end2D('R'); else fit('R'); };
+$('dm').onclick = function(){ SHOWDIM = !SHOWDIM; this.classList.toggle('on', SHOWDIM); draw(); };
+window.addEventListener('resize', resize); window.addEventListener('hashchange', function(){ if (!/&p=/.test(location.hash)) load(); });
+resize(); load();
+</script>
+</body>
+</html>
